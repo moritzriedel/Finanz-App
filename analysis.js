@@ -47,6 +47,8 @@ const Analysis = (() => {
       return rows.filter((r) => r.month >= from && r.month <= to);
     }
     if (range === "all" || !rows.length) return rows;
+    // YTD: ab Januar des laufenden Kalenderjahres.
+    if (range === "ytd") return rows.filter((r) => r.month >= todayIso().slice(0, 4) + "-01");
     const start = monthIndex(rows[rows.length - 1].month) - Number(range) + 1;
     return rows.filter((r) => monthIndex(r.month) >= start);
   }
@@ -104,10 +106,11 @@ const Analysis = (() => {
           .map(([n, name, css]) => ({ name, css, type: "line", values: pick(rolling(values, n)) })),
       ];
     };
-    drawChart(card("Sparrate", "Pro Monat, dazu rollende Durchschnitte."), { ...money, series: withRolling("savings", "Monat") });
-    drawChart(card("Kapitalerträge", "Pro Monat, dazu rollende Durchschnitte."), { ...money, series: withRolling("gain", "Monat") });
-    drawChart(card("Rendite in Prozent", "Depot und Tagesgeld, pro Monat.", true),
-      { months, format: percentText, axisFormat: percentText, series: withRolling("percent", "Monat") });
+    const toggle = " Ein Klick auf die Legende blendet aus.";
+    drawChart(card("Sparrate", "Pro Monat, dazu rollende Durchschnitte." + toggle), { ...money, id: "savings", series: withRolling("savings", "Monat") });
+    drawChart(card("Kapitalerträge", "Pro Monat, dazu rollende Durchschnitte." + toggle), { ...money, id: "gain", series: withRolling("gain", "Monat") });
+    drawChart(card("Rendite in Prozent", "Depot und Tagesgeld, pro Monat." + toggle, true),
+      { months, id: "percent", format: percentText, axisFormat: percentText, series: withRolling("percent", "Monat") });
 
     $("charts").append(node("h2", "extra section", "Kontostände"));
     const grid = node("div", "extra multiples");

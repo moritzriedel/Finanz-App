@@ -24,22 +24,43 @@ function niceTicks(min, max) {
 }
 
 // series: [{ name, css: "s1", type: "line"|"bar", values: [...] }]; values passen zu months, null = Lücke.
-function drawChart(box, { months, series, format, axisFormat, notes = [], height = 220 }) {
+// Ausgeblendete Reihen merkt sich jedes Gerät, als "Diagramm:Reihe".
+function hiddenSeries() {
+  try { return new Set(JSON.parse(localStorage.getItem("hiddenSeries")) || []); } catch { return new Set(); }
+}
+
+function drawChart(box, options) {
+  const { months, series: all, format, axisFormat, notes = [], height = 220, id = "" } = options;
   box.replaceChildren();
-  const values = series.flatMap((s) => s.values).filter((v) => v !== null);
-  if (!values.length) {
-    box.append(Object.assign(document.createElement("p"), { className: "hint", textContent: "Für diesen Zeitraum gibt es noch nicht genug Monate." }));
+  const hint = (text) => box.append(Object.assign(document.createElement("p"), { className: "hint", textContent: text }));
+  if (!all.some((s) => s.values.some((v) => v !== null))) {
+    hint("Für diesen Zeitraum gibt es noch nicht genug Monate.");
     return;
   }
-  if (series.length > 1) {
+  const hidden = hiddenSeries();
+  if (all.length > 1) {
     const legend = Object.assign(document.createElement("div"), { className: "legend" });
-    for (const s of series) {
+    for (const s of all) {
+      const name = id + ":" + s.name;
       const key = Object.assign(document.createElement("i"), { className: s.css + (s.type === "bar" ? " square" : "") });
-      const item = document.createElement("span");
+      const item = Object.assign(document.createElement("button"), { type: "button", className: hidden.has(name) ? "off" : "" });
+      item.setAttribute("aria-pressed", String(!hidden.has(name)));
       item.append(key, s.name);
+      item.addEventListener("click", () => {
+        const next = hiddenSeries();
+        if (!next.delete(name)) next.add(name);
+        localStorage.setItem("hiddenSeries", JSON.stringify([...next]));
+        drawChart(box, options);
+      });
       legend.append(item);
     }
     box.append(legend);
+  }
+  const series = all.length > 1 ? all.filter((s) => !hidden.has(id + ":" + s.name)) : all;
+  const values = series.flatMap((s) => s.values).filter((v) => v !== null);
+  if (!values.length) {
+    hint(series.length ? "Für die gewählten Reihen gibt es in diesem Zeitraum noch keine Werte." : "Alle Reihen sind ausgeblendet.");
+    return;
   }
 
   const width = Math.max(box.clientWidth, 260);

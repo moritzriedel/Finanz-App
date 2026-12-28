@@ -38,7 +38,9 @@ body { background: var(--surface); }
 .ranges label { flex: 1; }
 .tile { display: flex; flex-direction: column; margin: .5rem 0; }
 .tile strong { font-size: 1.4rem; }
-.legend { display: flex; flex-wrap: wrap; gap: .2rem .9rem; font-size: .85rem; margin: .3rem 0; }
+.legend { display: flex; flex-wrap: wrap; gap: .4rem; margin: .3rem 0; }
+.legend button { width: auto; margin: 0; padding: .35rem .7rem; font-size: .85rem; background: transparent; color: inherit; border: 1px solid #8886; }
+.legend button.off { opacity: .45; text-decoration: line-through; }
 .legend i { display: inline-block; width: 1rem; height: 3px; margin-right: .3rem; vertical-align: middle; }
 .legend i.square { width: .7rem; height: .7rem; }
 .legend .s1 { background: var(--s1); } .legend .s2 { background: var(--s2); } .legend .s3 { background: var(--s3); } .legend .raw { background: var(--raw); }
