@@ -4,7 +4,7 @@ const empty = () => ({ version: 1, accounts: [], months: {} });
 
 let data = empty();
 let rev = null;
-let draft = { entries: {}, transfers: [] }; // Eingaben des gewählten Monats als Text
+let draft = { entries: {}, transfers: [], skipped: [], amounts: {} };// Eingaben des gewählten Monats als Text
 let dirty = false;
 let tab = "entry";
 
@@ -27,7 +27,12 @@ function show(view) {
 
 /* ---------- Monatseingabe ---------- */
 
-const selectedMonth = () => $("date").value.slice(0, 7);
+function todayIso() {
+  const now = new Date();
+  const two = (n) => String(n).padStart(2, "0");
+  return `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}`;
+}
+const selectedMonth =() => $("date").value.slice(0, 7);
 const germanDate = (iso) => iso.split("-").reverse().join(".");
 
 const shownAccounts =() => data.accounts.filter((a) => a.active || data.months[selectedMonth()]?.entries[a.id]);
@@ -52,7 +57,7 @@ function syncDraft() {
 
 function resetDraft() {
   const stored = data.months[selectedMonth()];
-  draft = { entries: {}, transfers: (stored?.transfers || []).map((t) => ({ ...t })) };
+  draft = { entries: {}, transfers: (stored?.transfers || []).map((t) => ({ ...t })), skipped: [...(stored?.skipped || [])], amounts: {} };
   $("note").value = stored?.note || "";
   dirty = false;
   syncDraft();
@@ -91,6 +96,47 @@ function moneyField(label, values, key, signed) {
   return el("div", { className: "f-" + key }, el("span", { textContent: label }), row);
 }
 
+/* ---------- Standardumbuchungen ---------- */
+
+const templates = () => data.templates || [];
+const templateLabel = (t) => `${accountName(t.from)} → ${accountName(t.to)}`;
+
+// Vorgemerkt: gilt für diesen Monat und wurde weder bestätigt noch ausgesetzt.
+function pendingTemplates() {
+  const usable = (id) => draft.entries[id] && data.accounts.find((a) => a.id === id)?.active;
+  return templates().filter((t) => selectedMonth() >= t.since && usable(t.from) && usable(t.to)
+    && !draft.skipped.includes(t.id) && !draft.transfers.some((x) => x.templateId === t.id));
+}
+
+function renderPending() {
+  $("pending").replaceChildren(...pendingTemplates().map((t) => {
+    const amount = el("input", { value: draft.amounts[t.id] ?? formatInput(t.amount), inputMode: "decimal", autocomplete: "off", ariaLabel: "Betrag " + templateLabel(t) });
+    liveFormat(amount);
+    amount.addEventListener("input", () => { draft.amounts[t.id] = amount.value; dirty = true; });
+    const confirmButton = el("button", { type: "button", textContent: "Bestätigen" });
+    confirmButton.addEventListener("click", () => run(async () => {
+      const cents = parseMoney(amount.value);
+      if (!(cents > 0)) throw new Error("Bitte einen Betrag größer als 0 eingeben.");
+      draft.transfers.push({ from: t.from, to: t.to, amount: cents, templateId: t.id });
+      dirty = true;
+      renderEntry();
+      status("Bestätigt, noch nicht gespeichert.");
+    }));
+    const skip = el("button", { type: "button", className: "secondary", textContent: "Diesen Monat aussetzen" });
+    skip.addEventListener("click", () => { draft.skipped.push(t.id); dirty = true; renderEntry(); });
+    return el("div", { className: "pending" },
+      el("p", {}, el("strong", { textContent: "Vorgemerkt: " }), templateLabel(t)),
+      el("span", { className: "money" }, amount),
+      el("div", { className: "field" }, confirmButton, skip));
+  }));
+}
+
+function removeButton(label, action) {
+  const button = el("button", { type: "button", className: "secondary sign", textContent: "✕", ariaLabel: label });
+  button.addEventListener("click", () => { action(); dirty = true; renderEntry(); });
+  return button;
+}
+
 function renderEntry() {
   const month = selectedMonth();
   const stored = data.months[month];
@@ -121,11 +167,15 @@ function renderEntry() {
     if (accounts.some((a) => a.id === chosen)) select.value = chosen;
     else if (select.id === "to" && accounts[1]) select.value = accounts[1].id;
   }
-  $("transfers").replaceChildren(...draft.transfers.map((t, index) => {
-    const remove = el("button", { type: "button", className: "secondary sign", textContent: "✕", ariaLabel: "Umbuchung entfernen" });
-    remove.addEventListener("click", () => { draft.transfers.splice(index, 1); dirty = true; renderEntry(); });
-    return el("li", {}, el("span", { textContent: `${accountName(t.from)} → ${accountName(t.to)}: ${formatEuro(t.amount)}` }), remove);
-  }));
+  renderPending();
+  const skipped = templates().filter((t) => draft.skipped.includes(t.id));
+  $("transfers").replaceChildren(
+    ...draft.transfers.map((t, index) => el("li", {},
+      el("span", { textContent: `${templateLabel(t)}: ${formatEuro(t.amount)}` }),
+      removeButton("Umbuchung entfernen", () => draft.transfers.splice(index, 1)))),
+    ...skipped.map((t) => el("li", {},
+      el("span", { className: "hint", textContent: `Ausgesetzt: ${templateLabel(t)}` }),
+      removeButton("Wieder vormerken", () => { draft.skipped = draft.skipped.filter((id) => id !== t.id); }))));
   updateSummary();
 }
 
@@ -147,6 +197,7 @@ function parseDraft() {
     entries[id] = depot ? { balance, moved, cash } : { balance, moved };
   }
   const monthData = { entries, transfers: draft.transfers };
+  if (draft.skipped.length) monthData.skipped = draft.skipped;
   if (data.months[selectedMonth()]?.balancesOnly) monthData.balancesOnly = true;
   const note = $("note").value.trim();
   if (note) monthData.note = note;
@@ -193,7 +244,8 @@ function addTransfer() {
 async function saveMonth() {
   if (!shownAccounts().length) throw new Error("Es gibt noch keine Konten.");
   const month = selectedMonth();
-  const monthData = { date: $("date").value, ...parseDraft() };
+  if (pendingTemplates().length) throw new Error("Bitte die vorgemerkten Umbuchungen erst bestätigen oder aussetzen.");
+  const monthData = { date:$("date").value, ...parseDraft() };
   await persist((next) => { next.months[month] = monthData; });
   resetDraft();
   renderEntry();
@@ -239,7 +291,10 @@ function renderSettings() {
     const toggle = el("button", { type: "button", className: "secondary", textContent: !used ? "Löschen" : account.active ? "Stilllegen" : "Wieder aktivieren" });
     toggle.addEventListener("click", () => run(async () => {
       if (!used) {
-        await changeAccounts((next) => { next.accounts = next.accounts.filter((a) => a.id !== account.id); }, "Konto gelöscht.");
+        await changeAccounts((next) => {
+          next.accounts = next.accounts.filter((a) => a.id !== account.id);
+          next.templates = (next.templates || []).filter((t) => t.from !== account.id && t.to !== account.id);
+        }, "Konto gelöscht.");
         return;
       }
       if (account.active && latestBalance(account.id) !== 0) throw new Error("Stilllegen geht erst, wenn der letzte Kontostand 0 ist (z. B. per Umbuchung leeren).");
@@ -250,8 +305,48 @@ function renderSettings() {
       name, rename, toggle);
   }));
   if (!data.accounts.length) $("accountList").append(el("p", { textContent: "Noch keine Konten." }));
+  renderTemplates();
   const since = localStorage.getItem("since");
   $("since").textContent = since ? "Angemeldet seit " + new Date(since).toLocaleString("de-DE") : "";
+}
+
+function positiveAmount(text) {
+  const cents = parseMoney(text);
+  if (!(cents > 0)) throw new Error("Bitte einen Betrag größer als 0 eingeben.");
+  return cents;
+}
+
+function renderTemplates() {
+  $("templateList").replaceChildren(...templates().map((t) => {
+    const amount = el("input", { value: formatInput(t.amount), inputMode: "decimal", autocomplete: "off", ariaLabel: "Betrag " + templateLabel(t) });
+    liveFormat(amount);
+    const save = el("button", { type: "button", className: "secondary", textContent: "Betrag speichern" });
+    save.addEventListener("click", () => run(async () => {
+      const cents = positiveAmount(amount.value);
+      await changeAccounts((next) => { next.templates.find((x) => x.id === t.id).amount = cents; }, "Betrag gespeichert.");
+    }));
+    const remove = el("button", { type: "button", className: "secondary", textContent: "Löschen" });
+    remove.addEventListener("click", () => run(() =>
+      changeAccounts((next) => { next.templates = next.templates.filter((x) => x.id !== t.id); }, "Standardumbuchung gelöscht.")));
+    return el("div", { className: "card" }, el("p", { textContent: templateLabel(t) }),
+      el("span", { className: "money" }, amount), el("div", { className: "field" }, save, remove));
+  }));
+  const active = data.accounts.filter((a) => a.active);
+  for (const select of [$("tplFrom"), $("tplTo")]) {
+    const chosen = select.value;
+    select.replaceChildren(...active.map((a) => el("option", { value: a.id, textContent: a.name })));
+    if (active.some((a) => a.id === chosen)) select.value = chosen;
+    else if (select.id === "tplTo" && active[1]) select.value = active[1].id;
+  }
+}
+
+async function addTemplate() {
+  const from = $("tplFrom").value;
+  const to = $("tplTo").value;
+  if (!from || from === to) throw new Error("„Von“ und „Nach“ müssen verschiedene Konten sein.");
+  const template = { id: crypto.randomUUID(), from, to, amount: positiveAmount($("tplAmount").value), since: todayIso().slice(0, 7) };
+  await changeAccounts((next) => { (next.templates ||= []).push(template); }, "Standardumbuchung angelegt.");
+  $("tplAmount").value = "";
 }
 
 async function addAccount() {
@@ -345,9 +440,9 @@ document.addEventListener("visibilitychange", () => {
   if (!document.hidden && !dirty && Dropbox.isConnected()) run(load);
 });
 
-const today = new Date();
-const twoDigits = (n) => String(n).padStart(2, "0");
-$("date").value = shownDate = `${today.getFullYear()}-${twoDigits(today.getMonth() + 1)}-${twoDigits(today.getDate())}`;
+liveFormat($("tplAmount"));
+$("addTemplate").addEventListener("click", () => run(addTemplate));
+$("date").value = shownDate = todayIso();
 $("newType").replaceChildren(...Object.entries(TYPES).map(([value, textContent]) => el("option", { value, textContent })));
 
 // Testdaten gibt es nur lokal: testdata.js liegt in "lokal" und wird nie hochgeladen.

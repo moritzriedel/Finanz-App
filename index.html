@@ -38,6 +38,7 @@
       <div class="side-col">
       <div id="transferBox" class="card">
         <h2>Umbuchung</h2>
+        <div id="pending"></div>
         <ul id="transfers"></ul>
         <label>Von <select id="from"></select></label>
         <label>Nach <select id="to"></select></label>
@@ -78,6 +79,15 @@
         <label>Art <select id="newType"></select></label>
         <label>Name <input id="newName" autocomplete="off" maxlength="40"></label>
         <button id="addAccount">Konto anlegen</button>
+      </div>
+      <h2>Standardumbuchungen</h2>
+      <p class="hint">Werden ab diesem Monat bei der Eingabe vorgemerkt und müssen dort bestätigt oder ausgesetzt werden.</p>
+      <div id="templateList"></div>
+      <div class="card">
+        <label>Von <select id="tplFrom"></select></label>
+        <label>Nach <select id="tplTo"></select></label>
+        <label>Betrag <span class="money"><input id="tplAmount" inputmode="decimal" autocomplete="off"></span></label>
+        <button id="addTemplate">Standardumbuchung anlegen</button>
       </div>
       <p id="since" class="hint"></p>
       <button id="logoutBtn" class="secondary">Abmelden</button>
