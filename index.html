@@ -5,14 +5,17 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src https://api.dropboxapi.com https://content.dropboxapi.com; base-uri 'none'; form-action 'none'">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-title" content="Finanztest">
-  <title>Finanztest</title>
+  <meta name="apple-mobile-web-app-title" content="Finanzen">
+  <title>Finanzen</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <main>
-    <h1>Sync-Test</h1>
+    <nav id="tabs" hidden>
+      <button data-tab="entry">Eingabe</button>
+      <button data-tab="settings">Einstellungen</button>
+    </nav>
     <p id="status" role="status"></p>
 
     <section id="connect" hidden>
@@ -24,17 +27,41 @@
       <button id="connectBtn">Verbinden</button>
     </section>
 
-    <section id="data" hidden>
-      <label for="value">Testwert (bitte nichts Echtes eingeben)</label>
-      <input id="value" autocomplete="off">
-      <button id="saveBtn">Speichern</button>
-      <button id="loadBtn" class="secondary">Neu laden</button>
-      <p id="saved"></p>
-      <p id="since"></p>
+    <section id="entry" hidden>
+      <label>Monat <input id="month" type="month"></label>
+      <p id="monthState" class="hint"></p>
+      <div id="accounts"></div>
+
+      <div id="transferBox" class="card">
+        <h2>Umbuchung</h2>
+        <ul id="transfers"></ul>
+        <label>Von <select id="from"></select></label>
+        <label>Nach <select id="to"></select></label>
+        <label>Betrag <input id="amount" inputmode="decimal" autocomplete="off"></label>
+        <button id="addTransfer" class="secondary">Umbuchung hinzufügen</button>
+      </div>
+
+      <dl id="summary" class="card"></dl>
+      <button id="saveBtn">Monat speichern</button>
+      <button id="reloadBtn" class="secondary">Neu laden</button>
+    </section>
+
+    <section id="settings" hidden>
+      <h2>Konten</h2>
+      <div id="accountList"></div>
+      <div class="card">
+        <h2>Neues Konto</h2>
+        <label>Art <select id="newType"></select></label>
+        <label>Name <input id="newName" autocomplete="off" maxlength="40"></label>
+        <button id="addAccount">Konto anlegen</button>
+      </div>
+      <p id="since" class="hint"></p>
       <button id="logoutBtn" class="secondary">Abmelden</button>
     </section>
   </main>
   <script src="config.js"></script>
+  <script src="dropbox.js"></script>
+  <script src="calc.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
