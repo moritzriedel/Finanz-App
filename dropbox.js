@@ -2,7 +2,8 @@
 
 // Anmeldung (PKCE ohne Rücksprung-Adresse) und Zugriff auf die eine Datendatei.
 const Dropbox = (() => {
-  const FILE = "/finanzen.json";
+  // Lokales Testen schreibt in eine eigene Datei und berührt die echten Daten nicht.
+  const FILE = location.hostname === "localhost" ? "/finanzen-test.json" : "/finanzen.json";
   let accessToken = null;
   let expiresAt = 0;
 
@@ -62,8 +63,8 @@ const Dropbox = (() => {
   }
 
   // Liefert { data, rev }; data ist null, wenn es noch keine Datei gibt.
-  async function read() {
-    const res = await content("download", { path: FILE });
+  async function read(path = FILE) {
+    const res = await content("download", { path });
     if (res.status === 409 && (await res.clone().text()).includes("not_found")) return { data: null, rev: null };
     if (!res.ok) throw new Error("Laden fehlgeschlagen (" + res.status + ")");
     const rev = JSON.parse(res.headers.get("dropbox-api-result")).rev;
@@ -71,9 +72,9 @@ const Dropbox = (() => {
   }
 
   // rev schützt davor, eine inzwischen geänderte Datei zu überschreiben.
-  async function write(data, rev) {
+  async function write(data, rev, path = FILE) {
     const mode = rev ? { ".tag": "update", update: rev } : "add";
-    const res = await content("upload", { path: FILE, mode, autorename: false, strict_conflict: true }, JSON.stringify(data));
+    const res = await content("upload", { path,mode, autorename: false, strict_conflict: true }, JSON.stringify(data));
     if (res.status === 409) {
       throw new Error("Nicht gespeichert: Die Daten wurden inzwischen auf einem anderen Gerät geändert. Bitte „Neu laden“.");
     }

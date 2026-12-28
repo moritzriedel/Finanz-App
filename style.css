@@ -5,7 +5,9 @@ main { max-width: 30rem; margin: 0 auto; }
 nav { display: flex; gap: .5rem; }
 nav button { background: #8883; color: inherit; }
 nav button.active { background: #0a66d8; color: #fff; }
-input, select, button { box-sizing: border-box; width: 100%; font: inherit; font-size: 1.05rem; padding: .7rem; margin: .3rem 0; border-radius: .6rem; border: 1px solid #8886; }
+td.note, th.note { text-align: left; white-space: pre-line; min-width: 14rem; }
+.tip .note { white-space: pre-line; max-width: 16rem; opacity: .75; margin-top: .3rem; }
+input, select, button, textarea {box-sizing: border-box; width: 100%; font: inherit; font-size: 1.05rem; padding: .7rem; margin: .3rem 0; border-radius: .6rem; border: 1px solid #8886; }
 button { background: #0a66d8; color: #fff; border: 0; }
 button.secondary { background: #8883; color: inherit; }
 button.sign { width: 3rem; flex: none; }
@@ -14,10 +16,72 @@ label { display: block; }
 h2 { font-size: 1.1rem; margin: 0 0 .3rem; }
 .card { border: 1px solid #8885; border-radius: .8rem; padding: .8rem; margin: .8rem 0; }
 .field, li { display: flex; gap: .5rem; align-items: center; }
-.field input { text-align: right; min-width: 0; }
+.money { display: block; position: relative; flex: 1; min-width: 0; }
+.money input { text-align: right; padding-right: 1.9rem; }
+.money::after { content: "€"; position: absolute; right: .7rem; top: 50%; transform: translateY(-50%); pointer-events: none; }
 .hint { font-size: .85rem; opacity: .7; margin: .3rem 0; }
 ul { list-style: none; padding: 0; margin: 0; }
 li span { flex: 1; }
 dl { display: grid; grid-template-columns: 1fr auto; gap: .3rem 1rem; }
 dd { margin: 0; text-align: right; font-weight: 600; }
 #status { min-height: 1.4em; font-weight: 600; }
+
+/* Auswertung: validierte Standardfarben, Balken in neutralem Grau. */
+:root { --surface: #fff; --s1: #257de0; --s2: #f47230; --s3: #00b894; --raw: #b4b4b4; }
+@media (prefers-color-scheme: dark) { :root { --surface: #121212; --s1: #338ced; --s2: #e76624; --s3: #00a888; --raw: #666; } }
+body { background: var(--surface); }
+.ranges { display: flex; flex-wrap: wrap; gap: .4rem; }
+.ranges button { width: auto; flex: 1 0 auto; font-size: .95rem; padding: .5rem .6rem; }
+.ranges button.active { background: #0a66d8; color: #fff; }
+.ranges label { flex: 1; }
+.tile { display: flex; flex-direction: column; margin: .5rem 0; }
+.tile strong { font-size: 1.4rem; }
+.legend { display: flex; flex-wrap: wrap; gap: .2rem .9rem; font-size: .85rem; margin: .3rem 0; }
+.legend i { display: inline-block; width: 1rem; height: 3px; margin-right: .3rem; vertical-align: middle; }
+.legend i.square { width: .7rem; height: .7rem; }
+.legend .s1 { background: var(--s1); } .legend .s2 { background: var(--s2); } .legend .s3 { background: var(--s3); } .legend .raw { background: var(--raw); }
+.plot { position: relative; touch-action: pan-y; }
+svg { display: block; max-width: 100%; }
+svg text { fill: currentColor; opacity: .65; font-size: 11px; }
+svg .grid { stroke: #8883; }
+svg .axis, svg .cross { stroke: #888; }
+svg .line { fill: none; stroke-width: 2; stroke-linejoin: round; }
+svg .line.s1 { stroke: var(--s1); } svg .line.s2 { stroke: var(--s2); } svg .line.s3 { stroke: var(--s3); }
+svg .dot.s1 { fill: var(--s1); } svg .dot.s2 { fill: var(--s2); } svg .dot.s3 { fill: var(--s3); }
+svg .bar.raw { fill: var(--raw); }
+.tip { position: absolute; top: 0; background: var(--surface); border: 1px solid #8886; border-radius: .5rem; padding: .4rem .6rem; font-size: .8rem; white-space: nowrap; pointer-events: none; }
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; font-size: .85rem; margin-top: .5rem; font-variant-numeric: tabular-nums; }
+th, td { padding: .3rem .6rem; text-align: right; white-space: nowrap; border-bottom: 1px solid #8883; }
+
+/* Am Handy zuerst nur die kurze Auswertung. */
+@media (max-width: 699px) { #analysis:not(.show-all) .extra { display: none; } }
+
+/* Ab hier nur für breite Fenster; das Handy bleibt unverändert. */
+@media (min-width: 700px) {
+  main { max-width: 46rem; }
+  nav { max-width: 24rem; }
+  .month { max-width: 16rem; }
+  .account { display: grid; grid-template-columns: 7rem repeat(3, minmax(0, 1fr)); column-gap: .6rem; align-items: start; }
+  .account .field { gap: .25rem; }
+  .account button.sign { width: 2.2rem; padding-inline: 0; }
+  .account .money input { padding-left: .3rem; padding-right: 1.6rem; font-size: 1rem; }
+  .account .money::after { right: .5rem; }
+  .account > h2, .account > h2 + .hint { grid-column: 1; }
+  .account > h2 { grid-row: 1; align-self: end; overflow-wrap: anywhere; }
+  .account > h2 + .hint { grid-row: 2; }
+  .account > [class^="f-"] { grid-row: 1 / 3; font-size: .85rem; }
+  .f-balance { grid-column: 2; }
+  .f-moved { grid-column: 3; }
+  .f-cash { grid-column: 4; }
+  .account > [data-info] { grid-column: 2 / -1; }
+  #accountList { display: grid; grid-template-columns: 1fr 1fr; gap: 0 .8rem; }
+  #tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: .8rem; }
+  .multiples { display: grid; grid-template-columns: 1fr 1fr; gap: 0 .8rem; }
+  #moreBtn { display: none; }
+}
+@media (min-width: 1100px) {
+  main { max-width: 74rem; }
+  #entry { font-size: .95rem; }
+  #entry { display: grid; grid-template-columns: minmax(0, 1fr) 20rem; gap: 0 1rem; align-items: start; }
+}

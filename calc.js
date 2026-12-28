@@ -44,6 +44,11 @@ function evaluate(data, month, monthData) {
     result.gain += gain;
   }
   if (returnBase > 0) result.percent = returnGain / returnBase;
+  // Alte, importierte Monate ohne erfasste Einzahlungen: nur die Stände sind bekannt.
+  if (monthData.balancesOnly) {
+    result.unknown = true;
+    result.savings = result.gain = result.percent = null;
+  }
   return result;
 }
 
@@ -56,5 +61,16 @@ function parseMoney(text) {
   return /^-?(\d+(\.\d{0,2})?|\.\d{1,2})$/.test(value) ? Math.round(Number(value) * 100) : NaN;
 }
 
-const formatInput = (cents) => cents === null || cents === undefined ? "" : (cents / 100).toFixed(2).replace(".", ",");
-const formatEuro = (cents) => (cents / 100).toLocaleString("de-DE", { style: "currency", currency: "EUR" });
+// Setzt Leerzeichen zwischen die Tausender, auch während des Tippens.
+function groupDigits(text) {
+  let value = text.replace(/[\s€]/g, "").replace("−", "-");
+  if (/[^\d.,-]/.test(value)) return text; // Unerwartetes stehen lassen, die Prüfung meldet es
+  if (value.includes(",")) value = value.replace(/\./g, "");
+  else value = value.replace(".", ",");
+  const [, sign, whole, rest] = value.match(/^(-?)(\d*)(.*)$/);
+  return sign + whole.replace(/\B(?=(\d{3})+$)/g, "\u202f") + rest;
+}
+
+const formatInput = (cents) => cents === null || cents === undefined ? "" : groupDigits((cents / 100).toFixed(2).replace(".", ","));
+// Tausender mit schmalem geschütztem Leerzeichen (U+202F) statt Punkt, wie in den Eingabefeldern.
+const formatEuro = (cents) => (cents / 100).toLocaleString("de-DE", { style: "currency", currency: "EUR" }).replace(/\./g, "\u202f");

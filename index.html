@@ -14,6 +14,7 @@
   <main>
     <nav id="tabs" hidden>
       <button data-tab="entry">Eingabe</button>
+      <button data-tab="analysis">Auswertung</button>
       <button data-tab="settings">Einstellungen</button>
     </nav>
     <p id="status" role="status"></p>
@@ -28,22 +29,45 @@
     </section>
 
     <section id="entry" hidden>
-      <label>Monat <input id="month" type="month"></label>
-      <p id="monthState" class="hint"></p>
-      <div id="accounts"></div>
+      <div class="main-col">
+        <label class="month">Datum <input id="date" type="date"></label>
+        <p id="monthState" class="hint"></p>
+        <div id="accounts"></div>
+      </div>
 
+      <div class="side-col">
       <div id="transferBox" class="card">
         <h2>Umbuchung</h2>
         <ul id="transfers"></ul>
         <label>Von <select id="from"></select></label>
         <label>Nach <select id="to"></select></label>
-        <label>Betrag <input id="amount" inputmode="decimal" autocomplete="off"></label>
+        <label>Betrag <span class="money"><input id="amount" inputmode="decimal" autocomplete="off"></span></label>
         <button id="addTransfer" class="secondary">Umbuchung hinzufügen</button>
       </div>
 
+      <label>Notiz zum Monat <textarea id="note" rows="3"></textarea></label>
       <dl id="summary" class="card"></dl>
       <button id="saveBtn">Monat speichern</button>
       <button id="reloadBtn" class="secondary">Neu laden</button>
+      </div>
+    </section>
+
+    <section id="analysis" hidden>
+      <div class="ranges">
+        <button class="secondary" data-range="3">3 Monate</button>
+        <button class="secondary" data-range="6">6 Monate</button>
+        <button class="secondary" data-range="12">1 Jahr</button>
+        <button class="secondary" data-range="36">3 Jahre</button>
+        <button class="secondary" data-range="all">Alles</button>
+        <button class="secondary" data-range="custom">Eigener</button>
+      </div>
+      <div id="customRange" class="ranges" hidden>
+        <label>Von <input id="rangeFrom" type="month"></label>
+        <label>Bis <input id="rangeTo" type="month"></label>
+      </div>
+      <div id="tiles"></div>
+      <div id="charts"></div>
+      <button id="moreBtn" class="secondary">Alle Auswertungen zeigen</button>
     </section>
 
     <section id="settings" hidden>
@@ -62,6 +86,8 @@
   <script src="config.js"></script>
   <script src="dropbox.js"></script>
   <script src="calc.js"></script>
+  <script src="charts.js"></script>
+  <script src="analysis.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

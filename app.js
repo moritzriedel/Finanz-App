@@ -1,6 +1,5 @@
 "use strict";
 
-const $ = (id) => document.getElementById(id);
 const empty = () => ({ version: 1, accounts: [], months: {} });
 
 let data = empty();
@@ -20,18 +19,22 @@ function el(tag, props = {}, ...children) {
 }
 
 function show(view) {
-  for (const id of ["connect", "entry", "settings"]) $(id).hidden = id !== view;
+  for (const id of ["connect", "entry", "analysis", "settings"]) $(id).hidden = id !== view;
   $("tabs").hidden = view === "connect";
   document.querySelectorAll("nav button").forEach((b) => b.classList.toggle("active", b.dataset.tab === view));
+  Analysis.render(data);
 }
 
 /* ---------- Monatseingabe ---------- */
 
-const shownAccounts = () => data.accounts.filter((a) => a.active || data.months[$("month").value]?.entries[a.id]);
+const selectedMonth = () => $("date").value.slice(0, 7);
+const germanDate = (iso) => iso.split("-").reverse().join(".");
+
+const shownAccounts =() => data.accounts.filter((a) => a.active || data.months[selectedMonth()]?.entries[a.id]);
 
 // Ergänzt draft um fehlende Konten, ohne schon Getipptes zu überschreiben.
 function syncDraft() {
-  const month = $("month").value;
+  const month = selectedMonth();
   const stored = data.months[month];
   const entries = {};
   for (const account of shownAccounts()) {
@@ -48,16 +51,33 @@ function syncDraft() {
 }
 
 function resetDraft() {
-  draft = { entries: {}, transfers: (data.months[$("month").value]?.transfers || []).map((t) => ({ ...t })) };
+  const stored = data.months[selectedMonth()];
+  draft = { entries: {}, transfers: (stored?.transfers || []).map((t) => ({ ...t })) };
+  $("note").value = stored?.note || "";
   dirty = false;
   syncDraft();
 }
 
+// Formatiert beim Tippen und hält die Schreibmarke hinter derselben Ziffer.
+function liveFormat(input) {
+  input.addEventListener("input", () => {
+    const count = (text) => text.replace(/[\s€]/g, "").length;
+    const before = count(input.value.slice(0, input.selectionStart));
+    const formatted = groupDigits(input.value);
+    if (formatted === input.value) return;
+    input.value = formatted;
+    let position = 0;
+    while (position < formatted.length && count(formatted.slice(0, position)) < before) position++;
+    input.setSelectionRange(position, position);
+  });
+}
+
 function moneyField(label, values, key, signed) {
   const input = el("input", { value: values[key], inputMode: "decimal", autocomplete: "off" });
+  liveFormat(input);
   const changed = () => { values[key] = input.value; dirty = true; updateSummary(); };
   input.addEventListener("input", changed);
-  const row = el("div", { className: "field" }, input);
+  const row = el("div", { className: "field" }, el("span", { className: "money" }, input));
   if (signed) {
     // Die Zahlentastatur am iPhone hat kein Minuszeichen.
     const sign = el("button", { type: "button", className: "secondary sign", textContent: "±", ariaLabel: label + ": Vorzeichen wechseln" });
@@ -68,21 +88,24 @@ function moneyField(label, values, key, signed) {
     row.prepend(sign);
   }
   input.ariaLabel = label;
-  return el("div", {}, el("span", { textContent: label }), row);
+  return el("div", { className: "f-" + key }, el("span", { textContent: label }), row);
 }
 
 function renderEntry() {
-  const month = $("month").value;
-  $("monthState").textContent = data.months[month] ? "Bereits gespeichert, Änderungen überschreiben den Monat." : "Noch nicht gespeichert.";
+  const month = selectedMonth();
+  const stored = data.months[month];
+  $("monthState").textContent = !stored ? "Dieser Monat ist noch nicht gespeichert."
+    : `Für diesen Monat gibt es schon einen Stand${stored.date ? " vom " + germanDate(stored.date) : ""}. Speichern überschreibt ihn.`;
   const accounts = shownAccounts();
   $("accounts").replaceChildren(...accounts.map((account) => {
     const values = draft.entries[account.id];
     const auto = AUTO_MOVED.includes(account.type);
-    const card = el("div", { className: "card" },
+    const card = el("div", { className: "card account" },
       el("h2", { textContent: account.name }),
       el("p", { className: "hint", textContent: TYPES[account.type] }),
       moneyField("Kontostand", values, "balance", true),
-      moneyField(auto ? "Bewegt ohne Umbuchungen (leer = automatisch)" : "Bewegt ohne Umbuchungen", values, "moved", true));
+      moneyField("Bewegt ohne Umbuchungen", values, "moved", true));
+    if (auto) card.querySelector(".f-moved input").placeholder = "automatisch";
     if (account.type === "depot") card.append(moneyField("davon nicht investiert", values, "cash", false));
     const info = el("p", { className: "hint" });
     info.dataset.info = account.id;
@@ -115,7 +138,7 @@ function parseDraft() {
     const moved = parseMoney(values.moved);
     const cash = depot ? parseMoney(values.cash) || 0 : null;
     // Ein noch nie erfasstes Konto darf leer bleiben, z. B. beim Nachtragen alter Monate.
-    const untouched = balance === null && !previousEntry(data, $("month").value, id)
+    const untouched = balance === null && !previousEntry(data, selectedMonth(), id)
       && !draft.transfers.some((t) => t.from === id || t.to === id);
     if (untouched) continue;
     if (balance === null) throw new Error(`Bei „${accountName(id)}“ fehlt der Kontostand.`);
@@ -123,7 +146,11 @@ function parseDraft() {
     if (depot && (cash < 0 || cash > Math.max(balance, 0))) throw new Error(`„Nicht investiert“ bei „${accountName(id)}“ muss zwischen 0 und dem Kontostand liegen.`);
     entries[id] = depot ? { balance, moved, cash } : { balance, moved };
   }
-  return { entries, transfers: draft.transfers };
+  const monthData = { entries, transfers: draft.transfers };
+  if (data.months[selectedMonth()]?.balancesOnly) monthData.balancesOnly = true;
+  const note = $("note").value.trim();
+  if (note) monthData.note = note;
+  return monthData;
 }
 
 function updateSummary() {
@@ -133,14 +160,16 @@ function updateSummary() {
     $("summary").replaceChildren(el("dt", { textContent: error.message }));
     return;
   }
-  const result = evaluate(data, $("month").value, monthData);
+  const result = evaluate(data, selectedMonth(), monthData);
   for (const [id, row] of Object.entries(result.rows)) {
-    document.querySelector(`[data-info="${CSS.escape(id)}"]`).textContent = row.first
+    document.querySelector(`[data-info="${CSS.escape(id)}"]`).textContent = result.unknown
+      ? "Einzahlungen und Ertrag für diesen Monat unbekannt."
+      : row.first
       ? "Erster Stand: zählt als Anfangsbestand."
       : `Bewegt gesamt ${formatEuro(row.moved)} · Ertrag ${formatEuro(row.gain)}`;
   }
   const lines = [["Gesamtvermögen", formatEuro(result.total)]];
-  if (result.previousTotal || result.savings || result.gain) {
+  if (!result.unknown && (result.previousTotal || result.savings || result.gain)) {
     lines.push(["Sparrate", formatEuro(result.savings)], ["Kapitalerträge", formatEuro(result.gain)]);
   }
   if (result.percent !== null) lines.push(["Rendite", result.percent.toLocaleString("de-DE", { style: "percent", minimumFractionDigits: 1, maximumFractionDigits: 2 })]);
@@ -163,8 +192,8 @@ function addTransfer() {
 
 async function saveMonth() {
   if (!shownAccounts().length) throw new Error("Es gibt noch keine Konten.");
-  const month = $("month").value;
-  const monthData = parseDraft();
+  const month = selectedMonth();
+  const monthData = { date: $("date").value, ...parseDraft() };
   await persist((next) => { next.months[month] = monthData; });
   resetDraft();
   renderEntry();
@@ -287,18 +316,26 @@ $("logoutBtn").addEventListener("click", () => run(async () => {
   status("Abgemeldet.");
   await prepareLogin();
 }));
-$("saveBtn").addEventListener("click", () => run(saveMonth));
+$("note").addEventListener("input", () => { dirty = true; });
+$("saveBtn").addEventListener("click",() => run(saveMonth));
 $("reloadBtn").addEventListener("click", () => run(load));
 $("addAccount").addEventListener("click", () => run(addAccount));
-$("addTransfer").addEventListener("click", () => run(async () => addTransfer()));
+liveFormat($("amount"));
+$("addTransfer").addEventListener("click",() => run(async () => addTransfer()));
 
-let shownMonth;
-$("month").addEventListener("change", () => {
-  if (!$("month").value || (dirty && !confirm("Ungespeicherte Eingaben verwerfen?"))) {
-    $("month").value = shownMonth;
+let shownDate;
+$("date").addEventListener("change", () => {
+  const value = $("date").value;
+  // Gespeichert wird je Monat: ein anderer Tag im selben Monat behält die Eingaben.
+  if (value && value.slice(0, 7) === shownDate.slice(0, 7)) {
+    shownDate = value;
     return;
   }
-  shownMonth = $("month").value;
+  if (!value || (dirty && !confirm("Ungespeicherte Eingaben verwerfen?"))) {
+    $("date").value = shownDate;
+    return;
+  }
+  shownDate = value;
   resetDraft();
   renderEntry();
   status("");
@@ -309,8 +346,29 @@ document.addEventListener("visibilitychange", () => {
 });
 
 const today = new Date();
-$("month").value = shownMonth = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}`;
+const twoDigits = (n) => String(n).padStart(2, "0");
+$("date").value = shownDate = `${today.getFullYear()}-${twoDigits(today.getMonth() + 1)}-${twoDigits(today.getDate())}`;
 $("newType").replaceChildren(...Object.entries(TYPES).map(([value, textContent]) => el("option", { value, textContent })));
+
+// Testdaten gibt es nur lokal: testdata.js liegt in "lokal" und wird nie hochgeladen.
+if (location.hostname === "localhost") {
+  const fill = el("button", { type: "button", className: "secondary", textContent: "Testdaten laden (ersetzt die Testdatei)" });
+  fill.addEventListener("click", () => run(async () => {
+    if (!Dropbox.isConnected()) throw new Error("Bitte zuerst mit Dropbox verbinden.");
+    if (data.accounts.length && !confirm("Die lokale Testdatei mit erfundenen Daten überschreiben?")) return;
+    const test = createTestData();
+    await persist((next) => Object.assign(next, test));
+    resetDraft();
+    renderEntry();
+    renderSettings();
+    tab = "analysis";
+    show(tab);
+    status("Testdaten geladen.");
+  }));
+  document.querySelector("main").prepend(el("div", { className: "card" },
+    el("p", { className: "hint", textContent: "Lokaler Test: Es wird finanzen-test.json verwendet." }), fill));
+  document.body.append(el("script", { src: "testdata.js" }), el("script", { src: "import.js" }));
+}
 
 if (!APP_KEY) status("Es fehlt der App key in config.js.");
 else if (Dropbox.isConnected()) run(load);
