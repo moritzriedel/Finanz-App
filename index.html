@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src https://api.dropboxapi.com https://content.dropboxapi.com; base-uri 'none'; form-action 'none'">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Finanztest">
+  <title>Finanztest</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main>
+    <h1>Sync-Test</h1>
+    <p id="status" role="status"></p>
+
+    <section id="connect" hidden>
+      <ol>
+        <li><a id="authLink" target="_blank" rel="noopener">Bei Dropbox freigeben</a></li>
+        <li>Den angezeigten Code kopieren und hier einfügen:</li>
+      </ol>
+      <input id="code" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Dropbox-Code">
+      <button id="connectBtn">Verbinden</button>
+    </section>
+
+    <section id="data" hidden>
+      <label for="value">Testwert (bitte nichts Echtes eingeben)</label>
+      <input id="value" autocomplete="off">
+      <button id="saveBtn">Speichern</button>
+      <button id="loadBtn" class="secondary">Neu laden</button>
+      <p id="saved"></p>
+      <p id="since"></p>
+      <button id="logoutBtn" class="secondary">Abmelden</button>
+    </section>
+  </main>
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

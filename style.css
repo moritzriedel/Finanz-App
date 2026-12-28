@@ -1,0 +1,8 @@
+:root { color-scheme: light dark; font-family: -apple-system, "Segoe UI", sans-serif; }
+body { margin: 0; padding: env(safe-area-inset-top) 1rem 2rem; }
+main { max-width: 26rem; margin: 0 auto; }
+input, button { box-sizing: border-box; width: 100%; font-size: 1.05rem; padding: .75rem; margin: .4rem 0; border-radius: .6rem; border: 1px solid #8886; }
+button { background: #0a66d8; color: #fff; border: 0; }
+button.secondary { background: #8883; color: inherit; }
+button:disabled { opacity: .5; }
+#status { min-height: 1.4em; font-weight: 600; }
