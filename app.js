@@ -307,7 +307,7 @@ function renderSettings() {
   if (!data.accounts.length) $("accountList").append(el("p", { textContent: "Noch keine Konten." }));
   renderTemplates();
   const since = localStorage.getItem("since");
-  $("since").textContent = since ? "Angemeldet seit " + new Date(since).toLocaleString("de-DE") : "";
+  $("since").textContent = "Version 2" + (since ? " · Angemeldet seit " + new Date(since).toLocaleString("de-DE") : "");
 }
 
 function positiveAmount(text) {
